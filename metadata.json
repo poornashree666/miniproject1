@@ -1,0 +1,6 @@
+{
+  "name": "SwaraUPI — Voice-First UPI Guide for Elders",
+  "description": "An accessible, voice-first UPI guidance and digital payment simulator designed for elderly users with English, Kannada, and Hindi speech support.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
