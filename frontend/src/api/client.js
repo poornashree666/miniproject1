@@ -57,8 +57,9 @@ export function setStoredToken(token) {
 }
 
 async function apiRequest(path, options = {}) {
+  const { timeoutMs = 0, skipRetry = false, ...fetchOptions } = options;
   const token = getStoredToken();
-  const headers = new Headers(options.headers || {});
+  const headers = new Headers(fetchOptions.headers || {});
   if (!headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
@@ -68,18 +69,28 @@ async function apiRequest(path, options = {}) {
 
   let response;
   let lastErr;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  const maxAttempts = skipRetry ? 1 : 3;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    let controller = null;
+    let timerId = null;
     try {
+      if (timeoutMs > 0 && typeof AbortController !== 'undefined') {
+        controller = new AbortController();
+        timerId = setTimeout(() => controller.abort(), timeoutMs);
+      }
       response = await fetch(buildApiUrl(path), {
-        ...options,
+        ...fetchOptions,
         headers,
         credentials: 'include',
+        ...(controller ? { signal: controller.signal } : {}),
       });
+      if (timerId) clearTimeout(timerId);
       lastErr = null;
       break;
     } catch (err) {
+      if (timerId) clearTimeout(timerId);
       lastErr = err;
-      if (attempt < 2) {
+      if (attempt < maxAttempts - 1) {
         await new Promise((resolve) => setTimeout(resolve, 350 * (attempt + 1)));
       }
     }
@@ -169,7 +180,11 @@ export async function logoutUser() {
 }
 
 export async function fetchSession() {
-  const res = await apiRequest('/api/auth/session', { method: 'GET' });
+  const res = await apiRequest('/api/auth/session', {
+    method: 'GET',
+    timeoutMs: 900,
+    skipRetry: true,
+  });
   if (!res.authenticated || !res.user) {
     setStoredToken(null);
     return null;

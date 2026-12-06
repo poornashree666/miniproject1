@@ -1241,7 +1241,14 @@ export default function App() {
 
   const renderScreen = () => {
     if (!authChecked) {
-      return null;
+      return (
+        <div className="panel" style={{ textAlign: 'center', marginTop: '24px' }}>
+          <h2 style={{ margin: '0 0 6px' }}>{s.login.title}</h2>
+          <p className="muted" style={{ margin: 0 }}>
+            {s.login.verifyingBtn}
+          </p>
+        </div>
+      );
     }
     if (!user || screen === 'login') {
       return (
