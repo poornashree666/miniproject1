@@ -277,29 +277,45 @@ export function VoiceScreen({
         const isFinal = Boolean(latest.isFinal);
         const parsed = parsePaymentCommand(best, contacts);
 
+        const unchangedInterim =
+          pendingInterim &&
+          pendingInterim.text === best &&
+          pendingInterim.hasError === Boolean(parsed.error);
+
         setCommand(best);
         setStatusText(tRef.current.heard(best));
         pendingInterim = { text: best, idx: lastIdx, hasError: Boolean(parsed.error) };
 
-        if (commitTimerRef.current) {
-          clearTimeout(commitTimerRef.current);
-          commitTimerRef.current = null;
-        }
-
         if (!parsed.error) {
           if (isFinal) {
+            if (commitTimerRef.current) {
+              clearTimeout(commitTimerRef.current);
+              commitTimerRef.current = null;
+            }
             commitCommand(best, lastIdx);
-          } else {
+          } else if (!unchangedInterim || !commitTimerRef.current) {
+            if (commitTimerRef.current) {
+              clearTimeout(commitTimerRef.current);
+              commitTimerRef.current = null;
+            }
+            const commitDelayMs =
+              parsed.intent === 'CHECK_BALANCE' || parsed.intent === 'VIEW_HISTORY' ? 160 : 300;
             commitTimerRef.current = setTimeout(() => {
               commitCommand(best, lastIdx);
-            }, 480);
+            }, commitDelayMs);
           }
           return;
         }
 
-        commitTimerRef.current = setTimeout(() => {
-          commitCommand(best, lastIdx);
-        }, isFinal ? 1100 : 1550);
+        if (isFinal || !unchangedInterim || !commitTimerRef.current) {
+          if (commitTimerRef.current) {
+            clearTimeout(commitTimerRef.current);
+            commitTimerRef.current = null;
+          }
+          commitTimerRef.current = setTimeout(() => {
+            commitCommand(best, lastIdx);
+          }, isFinal ? 750 : 1050);
+        }
       };
 
       rec.onerror = (ev) => {

@@ -384,7 +384,7 @@ export function LoginPage({ language, voiceEnabled = true, onLanguageChange, onA
               if (isFinal) {
                 applyNext();
               } else {
-                interimSettleTimerRef.current = setTimeout(applyNext, 300);
+                interimSettleTimerRef.current = setTimeout(applyNext, 150);
               }
               return;
             }
@@ -400,7 +400,7 @@ export function LoginPage({ language, voiceEnabled = true, onLanguageChange, onA
                 committedUpTo = lastIdx;
                 triggerVoiceSubmit();
               } else {
-                submitTimerRef.current = setTimeout(() => triggerVoiceSubmit(), 140);
+                submitTimerRef.current = setTimeout(() => triggerVoiceSubmit(), 100);
               }
               return;
             }
@@ -450,7 +450,7 @@ export function LoginPage({ language, voiceEnabled = true, onLanguageChange, onA
                   /@|\bat\b|gmail|yahoo|outlook|hotmail|icloud|protonmail|upi/i.test(
                     alternatives[0] || ''
                   );
-                const emailSettleMs = targetValid ? (hasExplicitDomain ? 280 : 500) : 500;
+                const emailSettleMs = targetValid ? (hasExplicitDomain ? 200 : 360) : 360;
                 interimSettleTimerRef.current = setTimeout(() => {
                   if (!mountedRef.current || voiceSessionRef.current !== sessionId || handledAdvance) {
                     return;
@@ -492,7 +492,7 @@ export function LoginPage({ language, voiceEnabled = true, onLanguageChange, onA
             if (isFinal) {
               applyClearPass();
             } else {
-              interimSettleTimerRef.current = setTimeout(applyClearPass, 400);
+              interimSettleTimerRef.current = setTimeout(applyClearPass, 220);
             }
             return;
           }
@@ -508,7 +508,7 @@ export function LoginPage({ language, voiceEnabled = true, onLanguageChange, onA
                   committedUpTo = lastIdx;
                   setShowPassword(true);
                 }
-              }, 300);
+              }, 180);
             }
             return;
           }
@@ -524,7 +524,7 @@ export function LoginPage({ language, voiceEnabled = true, onLanguageChange, onA
                   committedUpTo = lastIdx;
                   setShowPassword(false);
                 }
-              }, 300);
+              }, 180);
             }
             return;
           }
@@ -553,7 +553,7 @@ export function LoginPage({ language, voiceEnabled = true, onLanguageChange, onA
             } else {
               submitTimerRef.current = setTimeout(() => {
                 triggerVoiceSubmit(nextPass);
-              }, 160);
+              }, 100);
             }
             return;
           }
@@ -580,7 +580,7 @@ export function LoginPage({ language, voiceEnabled = true, onLanguageChange, onA
             } else {
               submitTimerRef.current = setTimeout(() => {
                 triggerVoiceSubmit();
-              }, 140);
+              }, 100);
             }
             return;
           }
@@ -609,7 +609,7 @@ export function LoginPage({ language, voiceEnabled = true, onLanguageChange, onA
               commitPasswordDigits(nextPass, lastIdx);
             } else if (!unchangedPass || !interimSettleTimerRef.current) {
               clearInterimSettle();
-              const settleDelay = nextPass.length === 4 ? 180 : 450;
+              const settleDelay = nextPass.length === 4 ? 120 : 350;
               interimSettleTimerRef.current = setTimeout(() => {
                 commitPasswordDigits(nextPass, lastIdx);
               }, settleDelay);
@@ -818,7 +818,7 @@ export function LoginPage({ language, voiceEnabled = true, onLanguageChange, onA
           passwordInputRef.current?.focus();
           promptAndListen('password', true);
         }
-      }, 480);
+      }, 380);
     }
   };
 
@@ -858,7 +858,7 @@ export function LoginPage({ language, voiceEnabled = true, onLanguageChange, onA
           setVoiceFeedback(tRef.current.voicePasswordSet());
           promptAndListen('verify', true);
         }
-      }, 200);
+      }, 150);
     }
   };
 

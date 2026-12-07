@@ -26,10 +26,18 @@ async function verifyMysqlConnection() {
 
   let connection;
   try {
+    const isLocal = ['localhost', '127.0.0.1', '::1'].includes(host.toLowerCase());
     connection =
       mysqlUrl && !process.env.MYSQL_USER
-        ? await mysql.createConnection(mysqlUrl)
-        : await mysql.createConnection({ host, port, user, password, database });
+        ? await mysql.createConnection({ uri: mysqlUrl, allowPublicKeyRetrieval: true })
+        : await mysql.createConnection({
+            host,
+            port,
+            user,
+            password,
+            database,
+            ...(isLocal ? { allowPublicKeyRetrieval: true } : {}),
+          });
 
     const [pingRows] = await connection.query('SELECT 1 AS ok');
     const [tables] = await connection.query('SHOW TABLES');

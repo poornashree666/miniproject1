@@ -530,23 +530,31 @@ export default function App() {
             : interpretConfirmationAlternatives(alternatives, contacts);
           const isFinal = Boolean(latest.isFinal);
 
-          if (decisionTimerRef.current) {
-            clearTimeout(decisionTimerRef.current);
-            decisionTimerRef.current = null;
-          }
-
           if (decision === 'CONFIRM' || decision === 'CANCEL') {
+            const samePending = pendingDecision && pendingDecision.decision === decision;
             pendingDecision = { decision, idx: lastIdx };
             if (isFinal) {
+              if (decisionTimerRef.current) {
+                clearTimeout(decisionTimerRef.current);
+                decisionTimerRef.current = null;
+              }
               commitDecision(decision);
-            } else {
+            } else if (!samePending || !decisionTimerRef.current) {
+              if (decisionTimerRef.current) {
+                clearTimeout(decisionTimerRef.current);
+                decisionTimerRef.current = null;
+              }
               decisionTimerRef.current = setTimeout(() => {
                 commitDecision(decision);
-              }, 280);
+              }, 120);
             }
             return;
           }
 
+          if (decisionTimerRef.current) {
+            clearTimeout(decisionTimerRef.current);
+            decisionTimerRef.current = null;
+          }
           pendingDecision = null;
           if (isFinal) {
             committedUpTo = lastIdx;
@@ -650,11 +658,7 @@ export default function App() {
       cancelConfirmTtsRef.current = speakTextWithCallback(promptText, settings, () => {
         cancelConfirmTtsRef.current = null;
         if (voiceSessionRef.current !== sessionId) return;
-        retryTimerRef.current = setTimeout(() => {
-          if (voiceSessionRef.current === sessionId) {
-            startReviewMic(targetDraft);
-          }
-        }, 120);
+        startReviewMic(targetDraft);
       });
     },
     [s, settings, startReviewMic, stopConfirmationListening]
@@ -787,13 +791,16 @@ export default function App() {
           setConfirmHeardText(primaryHeard);
           const isFinal = Boolean(latest.isFinal);
 
-          if (decisionTimerRef.current) {
-            clearTimeout(decisionTimerRef.current);
-            decisionTimerRef.current = null;
-          }
+          const clearDecisionTimer = () => {
+            if (decisionTimerRef.current) {
+              clearTimeout(decisionTimerRef.current);
+              decisionTimerRef.current = null;
+            }
+          };
 
           const action = interpretPinAlternatives(alternatives);
           if (!action) {
+            clearDecisionTimer();
             if (isFinal) {
               committedUpTo = lastIdx;
               toast(s.pin.retrySayDigits);
@@ -802,15 +809,17 @@ export default function App() {
           }
 
           if (action.type === 'CANCEL') {
+            clearDecisionTimer();
             if (isFinal) {
               commitCancel();
             } else {
-              decisionTimerRef.current = setTimeout(commitCancel, 220);
+              decisionTimerRef.current = setTimeout(commitCancel, 120);
             }
             return;
           }
 
           if (action.type === 'CLEAR') {
+            clearDecisionTimer();
             if (isFinal) {
               committedUpTo = lastIdx;
               updatePinValue('');
@@ -821,7 +830,7 @@ export default function App() {
                 committedUpTo = lastIdx;
                 updatePinValue('');
                 toast(s.pin.clearedToast);
-              }, 220);
+              }, 120);
             }
             return;
           }
@@ -832,34 +841,40 @@ export default function App() {
                 ? ''
                 : pinCommittedBaseRef.current;
             const candidate = (base + action.digits).slice(0, 4);
+            const sameDigits = pendingPinDigits && pendingPinDigits.digits === candidate;
             updatePinValue(candidate, isFinal);
             pendingPinDigits = { digits: candidate, idx: lastIdx };
             if (candidate.length === 4) {
               if (isFinal) {
+                clearDecisionTimer();
                 commitSubmit();
-              } else {
-                decisionTimerRef.current = setTimeout(commitSubmit, 320);
+              } else if (!sameDigits || !decisionTimerRef.current) {
+                clearDecisionTimer();
+                decisionTimerRef.current = setTimeout(commitSubmit, 120);
               }
             } else if (isFinal) {
+              clearDecisionTimer();
               committedUpTo = lastIdx;
               pendingPinDigits = null;
-            } else {
+            } else if (!sameDigits || !decisionTimerRef.current) {
+              clearDecisionTimer();
               decisionTimerRef.current = setTimeout(() => {
                 if (voiceSessionRef.current !== sessionId || handledResult) return;
                 committedUpTo = lastIdx;
                 pendingPinDigits = null;
                 updatePinValue(candidate, true);
-              }, 850);
+              }, 380);
             }
             return;
           }
 
           if (action.type === 'SUBMIT') {
+            clearDecisionTimer();
             if (pinValueRef.current.length === 4) {
               if (isFinal) {
                 commitSubmit();
               } else {
-                decisionTimerRef.current = setTimeout(commitSubmit, 220);
+                decisionTimerRef.current = setTimeout(commitSubmit, 120);
               }
             } else if (isFinal) {
               committedUpTo = lastIdx;
@@ -957,11 +972,7 @@ export default function App() {
       cancelConfirmTtsRef.current = speakTextWithCallback(s.pin.ttsPrompt, settings, () => {
         cancelConfirmTtsRef.current = null;
         if (voiceSessionRef.current !== sessionId) return;
-        retryTimerRef.current = setTimeout(() => {
-          if (voiceSessionRef.current === sessionId) {
-            startPinMic(targetDraft);
-          }
-        }, 120);
+        startPinMic(targetDraft);
       });
     },
     [closeModal, go, s, settings, startPinMic, updatePinValue]
@@ -995,11 +1006,7 @@ export default function App() {
       cancelConfirmTtsRef.current = speakTextWithCallback(promptText, settings, () => {
         cancelConfirmTtsRef.current = null;
         if (voiceSessionRef.current !== sessionId) return;
-        retryTimerRef.current = setTimeout(() => {
-          if (voiceSessionRef.current === sessionId) {
-            startConfirmationMic(targetDraft);
-          }
-        }, 120);
+        startConfirmationMic(targetDraft);
       });
     },
     [draft, openModal, s, settings, startConfirmationMic, stopConfirmationListening]
@@ -1061,11 +1068,7 @@ export default function App() {
       cancelConfirmTtsRef.current = speakTextWithCallback(promptText, settings, () => {
         cancelConfirmTtsRef.current = null;
         if (voiceSessionRef.current !== sessionId) return;
-        retryTimerRef.current = setTimeout(() => {
-          if (voiceSessionRef.current === sessionId) {
-            startSuccessMic(targetTx);
-          }
-        }, 120);
+        startSuccessMic(targetTx);
       });
     },
     [s, settings, startSuccessMic, stopConfirmationListening]
@@ -1102,11 +1105,7 @@ export default function App() {
     cancelConfirmTtsRef.current = speakTextWithCallback(promptText, settings, () => {
       cancelConfirmTtsRef.current = null;
       if (voiceSessionRef.current !== sessionId) return;
-      retryTimerRef.current = setTimeout(() => {
-        if (voiceSessionRef.current === sessionId) {
-          startBillReviewMic(billDraft);
-        }
-      }, 120);
+      startBillReviewMic(billDraft);
     });
   };
 

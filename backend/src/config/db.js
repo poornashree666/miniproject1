@@ -23,25 +23,41 @@ export function isMysqlAvailable() {
   return isMysqlConfigured() && mysqlReachable === true;
 }
 
+function isLocalMysqlHost(hostname) {
+  const clean = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  return clean === 'localhost' || clean === '127.0.0.1' || clean === '::1';
+}
+
 export function getMysqlPool() {
   if (pool) {
     return pool;
   }
 
+  const allowExplicit = process.env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true';
   const mysqlUrl = normalizeMysqlUrl(process.env.MYSQL_URL);
   if (mysqlUrl && mysqlUrl.startsWith('mysql://') && !process.env.MYSQL_USER) {
+    let urlHostname = '';
+    try {
+      urlHostname = new URL(mysqlUrl).hostname;
+    } catch {
+      urlHostname = '';
+    }
     pool = mysql.createPool({
       uri: mysqlUrl,
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
       connectTimeout: 2000,
+      ...(allowExplicit || isLocalMysqlHost(urlHostname)
+        ? { allowPublicKeyRetrieval: true }
+        : {}),
     });
     return pool;
   }
 
+  const host = process.env.MYSQL_HOST || '127.0.0.1';
   pool = mysql.createPool({
-    host: process.env.MYSQL_HOST || '127.0.0.1',
+    host,
     port: Number(process.env.MYSQL_PORT || 3306),
     user: process.env.MYSQL_USER || 'root',
     password: process.env.MYSQL_PASSWORD || '',
@@ -50,6 +66,9 @@ export function getMysqlPool() {
     connectionLimit: 10,
     queueLimit: 0,
     connectTimeout: 2000,
+    ...(allowExplicit || isLocalMysqlHost(host)
+      ? { allowPublicKeyRetrieval: true }
+      : {}),
   });
 
   return pool;

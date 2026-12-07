@@ -64,14 +64,26 @@ export function speakText(text, settings, force = false) {
 export function speakTextWithCallback(text, settings, onDone) {
   let finished = false;
   let stallCheckTimer = null;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
+  let idlePollTimer = null;
+  let observedSpeaking = false;
+  let idleStrikes = 0;
+
+  const cleanupTimers = () => {
     clearTimeout(safetyTimer);
     if (stallCheckTimer) {
       clearTimeout(stallCheckTimer);
       stallCheckTimer = null;
     }
+    if (idlePollTimer) {
+      clearInterval(idlePollTimer);
+      idlePollTimer = null;
+    }
+  };
+
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    cleanupTimers();
     onDone();
   };
 
@@ -82,27 +94,39 @@ export function speakTextWithCallback(text, settings, onDone) {
     };
   }
 
-  // Dynamic safety fallback in case browser speechSynthesis stalls or never fires onend
-  const maxTtsMs = Math.min(3400, Math.max(1200, text.trim().length * 80));
+  // Generous upper bound so full sentences ("Say confirm or go back") are never cut off mid-word
+  const maxTtsMs = Math.min(14000, Math.max(3000, text.trim().length * 170));
   const safetyTimer = setTimeout(finish, maxTtsMs);
-  // Fast stall check: if browser dropped/blocked speechSynthesis, don't stall mic
+
+  // Check if browser speechSynthesis was blocked or dropped onend after finishing
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     stallCheckTimer = setTimeout(() => {
-      if (!finished && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
+      if (finished) return;
+      if (!window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
         finish();
+        return;
       }
-    }, 350);
+      observedSpeaking = true;
+      idlePollTimer = setInterval(() => {
+        if (finished) return;
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          observedSpeaking = true;
+          idleStrikes = 0;
+        } else if (observedSpeaking) {
+          idleStrikes += 1;
+          if (idleStrikes >= 2) {
+            finish();
+          }
+        }
+      }, 150);
+    }, 550);
   }
   const langCode = resolveLanguageOption(settings.language || 'English').code;
   speakGuidance(text, langCode, 'normal', finish);
 
   return () => {
     finished = true;
-    clearTimeout(safetyTimer);
-    if (stallCheckTimer) {
-      clearTimeout(stallCheckTimer);
-      stallCheckTimer = null;
-    }
+    cleanupTimers();
   };
 }
 
@@ -647,10 +671,23 @@ const LOGIN_NATIVE_SUBMIT_REGEX =
 const LOGIN_TRAILING_SUBMIT_REGEX =
   /^(.*?)\s+(?:and\s+)?(?:(?:verify|verified|verifying|very\s*fine|very\s*fast|very\s*high)(?:\s*(?:&|and|in|on|to|for)?\s*continu(?:e|ing)?)?|submit|sign\s*in|log\s*in|login|continu(?:e|ing))(?:\s+(?:please|now))?[.!?\s]*$/i;
 
+function isLoginTtsPromptEcho(lower) {
+  return /^(?:enter\s+your\s+e-?mail|your\s+e-?mail|enter\s+e-?mail|enter\s+your\s+4[\s-]*digit\s+password|4[\s-]*digit\s+password|digit\s+password|say\s+verify\s+and\s+continue)$/i.test(
+    lower
+  );
+}
+
 export function interpretLoginEmailAlternatives(alternatives) {
-  for (const raw of alternatives) {
+  const usable = alternatives.filter((raw) => {
     const clean = normalizeIndicDigitsOnly(String(raw || '').trim());
-    if (!clean) continue;
+    if (!clean) return false;
+    const lower = clean.toLowerCase().replace(/[.!?,;]+$/g, '').trim();
+    return !isLoginTtsPromptEcho(lower);
+  });
+  if (usable.length === 0) return null;
+
+  for (const raw of usable) {
+    const clean = normalizeIndicDigitsOnly(String(raw || '').trim());
     const lower = clean.toLowerCase().replace(/[.!?,;]+$/g, '').trim();
 
     if (
@@ -671,7 +708,7 @@ export function interpretLoginEmailAlternatives(alternatives) {
     }
   }
 
-  for (const raw of alternatives) {
+  for (const raw of usable) {
     const email = normalizeSpokenEmail(raw);
     if (email) {
       const isValid = /^[^\s@]+@(?:[a-z0-9.-]+\.[a-z]{2,}|upi)$/i.test(email);
@@ -683,9 +720,16 @@ export function interpretLoginEmailAlternatives(alternatives) {
 }
 
 export function interpretLoginVoiceAlternatives(alternatives) {
-  for (const raw of alternatives) {
+  const usable = alternatives.filter((raw) => {
     const clean = normalizeIndicDigitsOnly(String(raw || '').trim());
-    if (!clean) continue;
+    if (!clean) return false;
+    const lower = clean.toLowerCase().replace(/[.!?,;]+$/g, '').trim();
+    return !isLoginTtsPromptEcho(lower);
+  });
+  if (usable.length === 0) return null;
+
+  for (const raw of usable) {
+    const clean = normalizeIndicDigitsOnly(String(raw || '').trim());
     const lower = clean.toLowerCase().replace(/[.!?,;]+$/g, '').trim();
     const canonical = buildCanonicalEnglishText(clean);
 
@@ -726,7 +770,7 @@ export function interpretLoginVoiceAlternatives(alternatives) {
     }
   }
 
-  for (const raw of alternatives) {
+  for (const raw of usable) {
     const clean = String(raw || '').trim();
     if (!clean) continue;
     const digits = extractSpokenLoginDigits(clean);

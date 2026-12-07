@@ -73,7 +73,7 @@ export function speakGuidance(text, language, speed = 'slow', onEnd) {
     const utterance = new SpeechSynthesisUtterance(text);
     const targetLocale = LOCALE_MAP[language];
     utterance.lang = targetLocale;
-    utterance.rate = speed === 'slow' ? 0.92 : 1.1;
+    utterance.rate = speed === 'slow' ? 0.9 : 1.0;
     utterance.pitch = 1.0;
 
     const voices = window.speechSynthesis.getVoices();
@@ -257,7 +257,7 @@ export function startPersistentVoiceListener(params) {
       clearCommitTimer();
       const targetText = decision.bestText;
       const targetIdx = lastIdx;
-      const fallbackWaitMs = Math.max(decision.delayMs, 1300);
+      const fallbackWaitMs = Math.max(decision.delayMs, 750);
       commitTimer = setTimeout(() => {
         commitAtIndex(targetText, targetIdx);
       }, fallbackWaitMs);
